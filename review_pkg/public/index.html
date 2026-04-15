@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GROWW ALGO TRADER</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/app.css">
+<style>
+    /* ── Backtest Panel ── */
+    .bt-stat { background:rgba(0,0,0,.2); border-radius:6px; padding:8px 10px; text-align:center; }
+    .bt-stat-lbl { font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; }
+    .bt-stat-val { font-size:15px; font-weight:700; color:var(--text1); }
+    .bt-cache-row { display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,.04); }
+    .bt-cache-date { flex:1; color:var(--text1); }
+    .bt-cache-cnt { font-size:10px; color:var(--text3); }
+    .bt-cache-use { padding:2px 8px; background:rgba(99,179,237,.12); border:1px solid rgba(99,179,237,.3); border-radius:3px; color:#63b3ed; font-size:10px; cursor:pointer; }
+    .bt-cache-del { padding:2px 6px; background:transparent; border:1px solid rgba(255,68,102,.25); border-radius:3px; color:#ff4466; font-size:10px; cursor:pointer; }
+    .btlog-ok   { color:#00d4aa; }
+    .btlog-err  { color:#ff4466; }
+    .btlog-info { color:var(--text2); }
+    #bt-trades-table tr:hover { background:rgba(255,255,255,.03); }
+    #bt-trades-table td { padding:3px 6px; border-bottom:1px solid rgba(255,255,255,.04); }
+</style></head>
+<body>
+
+<header>
+  <div class="logo"><div class="dot"></div>GROWW ALGO</div>
+  <div class="hr">
+    <span id="scenarioHeaderStatus" style="display:none;margin-right:12px;padding:4px 10px;background:rgba(255,193,7,.15);border:1px solid rgba(255,193,7,.3);border-radius:2px;font-family:var(--fm);font-size:9px;letter-spacing:1px;color:#ffc107;font-weight:700">
+      🧪 <span id="scenarioHeaderText">--</span>
+    </span>
+    <span class="clk" id="clk">--:--:--</span>
+    <span class="mb mc" id="mkt">CLOSED</span>
+  </div>
+</header>
+<div id="toasts"></div>
+
+<!-- AUTH -->
+<div id="auth">
+  <div class="abox">
+    <div class="ahdr">
+      <div class="atitle">CONNECT TO GROWW</div>
+      <div class="asub">CASH EQUITY + F&amp;O INDEX OPTIONS</div>
+    </div>
+    <div class="abody">
+      <div class="notice">⚠ Run <code>node server.js</code> first → open <code>http://localhost:3000</code> or use Demo Mode.</div>
+      <div class="steps"><strong>Auto-connect:</strong><ol><li>Ensure <code>GROWW_API_KEY</code> and <code>GROWW_TOTP_SECRET</code> are set in <code>.env</code></li><li>Restart the server</li><li>Pick a mode below — the server derives the TOTP code and authenticates</li></ol></div>
+      <div class="err" id="aerr"></div>
+      <button class="bcn bcn-paper" id="bcn-paper" type="button">▶ AUTO-CONNECT (PAPER)<br><span class="bcn-sub">live prices · simulated orders</span></button>
+      <button class="bcn bcn-live" id="bcn-live" type="button">AUTO-CONNECT (LIVE) — REAL ORDERS</button>
+      <button class="bdm" id="bdm" type="button">▶ DEMO MODE — synthetic prices, no Groww call</button>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="ubadge" id="ubadge"><div class="udot"></div>
+        <div><div class="un" id="un">LIVE</div><div class="ui" id="ui">Groww</div></div>
+        <div class="mode-pill" id="mode-pill">—</div>
+      </div>
+    </div>
+    <div class="btns">
+      <span style="font-size:10px;color:var(--text3);letter-spacing:1px" id="upd">--</span>
+      <button class="bsm boo" data-action="fetchPrice">↺ REFRESH</button>
+      <button class="bsm brd" data-action="doLogout">DISCONNECT</button>
+    </div>
+  </div>
+
+  <!-- MODE SWITCHER -->
+  <div class="mode-bar">
+    <button class="mode-btn cash on" id="mode-cash" type="button" data-action="switchMode" data-arg="cash">⚡ CASH EQUITY</button>
+    <div class="mode-sep"></div>
+    <button class="mode-btn fno" id="mode-fno" type="button" data-action="switchMode" data-arg="fno">◈ F&amp;O INDEX OPTIONS</button>
+  </div>
+
+  <!-- CASH: stock chips -->
+  <div class="sbar" id="cash-bar">
+    <div class="sc on" data-action="pickStock" data-sym="RELIANCE">RELIANCE</div>
+    <div class="sc" data-action="pickStock" data-sym="TCS">TCS</div>
+    <div class="sc" data-action="pickStock" data-sym="INFY">INFY</div>
+    <div class="sc" data-action="pickStock" data-sym="HDFCBANK">HDFCBANK</div>
+    <div class="sc" data-action="pickStock" data-sym="SBIN">SBIN</div>
+    <div class="sc" data-action="pickStock" data-sym="WIPRO">WIPRO</div>
+    <div class="sc" data-action="pickStock" data-sym="GAIL">GAIL</div>
+    <div class="sc" data-action="pickStock" data-sym="ONGC">ONGC</div>
+    <div class="sc" data-action="pickStock" data-sym="BAJFINANCE">BAJFINANCE</div>
+    <div class="sc" data-action="pickStock" data-sym="ICICIBANK">ICICIBANK</div>
+    <div class="sc" data-action="pickStock" data-sym="KOTAKBANK">KOTAKBANK</div>
+    <div class="sc" data-action="pickStock" data-sym="AXISBANK">AXISBANK</div>
+    <div class="sc" data-action="pickStock" data-sym="LT">L&amp;T</div>
+    <div class="sc" data-action="pickStock" data-sym="TITAN">TITAN</div>
+    <div class="sc" data-action="pickStock" data-sym="MARUTI">MARUTI</div>
+    <div class="sc" data-action="pickStock" data-sym="ADANIENT">ADANIENT</div>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════════════
+       COMMAND CENTER — always visible, critical info only
+       ═══════════════════════════════════════════════════ -->
+  <div class="panel" id="command-center" style="margin-bottom:14px;border-color:rgba(0,212,170,.2)">
+    <div class="ph" style="padding:10px 16px">
+      <span class="pt" style="color:var(--accent);letter-spacing:2px">COMMAND CENTER</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="ib ihold" id="ebadge">STOPPED</span>
+        <span id="pb" class="pbadge pflat">FLAT</span>
+        <button class="eb go" id="eb" data-action="toggleEng" style="margin-top:0;padding:8px 20px;font-size:11px;letter-spacing:2px;width:auto;display:inline-block">START ALGO</button>
+      </div>
+    </div>
+    <div class="cc-grid" style="display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:0;border-top:1px solid var(--border)">
+
+      <!-- Live Price -->
+      <div style="padding:14px 20px;border-right:1px solid var(--border);min-width:160px;text-align:center">
+        <div class="psym" id="psym" style="margin-bottom:6px">--</div>
+        <div class="pltp" id="pltp" style="font-size:36px">₹0.00</div>
+        <div class="pchg" id="pchg">+0.00 (0.00%)</div>
+        <div style="display:flex;justify-content:space-around;margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">
+          <div style="text-align:center"><div class="pml">O</div><div class="pmv" id="po">--</div></div>
+          <div style="text-align:center"><div class="pml">H</div><div class="pmv" id="ph2" style="color:var(--buy)">--</div></div>
+          <div style="text-align:center"><div class="pml">L</div><div class="pmv" id="pl2" style="color:var(--sell)">--</div></div>
+          <div style="text-align:center"><div class="pml">PREV</div><div class="pmv" id="pp">--</div></div>
+        </div>
+        <canvas id="spark" style="margin-top:8px"></canvas>
+      </div>
+
+      <!-- Signal -->
+      <div style="padding:14px 16px;border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div class="sl2" id="sig-label" style="margin-bottom:8px">SIGNAL</div>
+        <div class="sv HOLD" id="sig">HOLD</div>
+        <div class="cbar" style="margin:8px 0;width:100%"><div class="cfill HOLD" id="cfill" style="width:0%"></div></div>
+        <div class="ctxt" id="ctxt" style="font-size:10px">Confidence: 0%</div>
+        <div class="vts" id="vts" style="margin-top:6px"></div>
+        <!-- Entry readiness bars — FNO only, shown below vts, additive -->
+        <div id="readiness-compact" style="display:none;width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px">ENTRY READINESS</div>
+          <!-- CALL bar -->
+          <div style="margin-bottom:6px">
+            <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:3px">
+              <span style="color:var(--buy);font-weight:700;letter-spacing:.5px">▲ CALL</span>
+              <span id="readiness-call-pct" style="color:var(--buy);font-weight:700">0%</span>
+            </div>
+            <div style="background:var(--bg3);height:6px;border-radius:3px;overflow:hidden;position:relative">
+              <div id="readiness-call-bar" style="height:100%;width:0%;background:var(--buy);border-radius:3px;transition:width .4s ease"></div>
+            </div>
+            <div id="readiness-call-missing" style="font-size:9px;color:var(--text3);margin-top:3px;line-height:1.6"></div>
+          </div>
+          <!-- PUT bar -->
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:3px">
+              <span style="color:var(--fno);font-weight:700;letter-spacing:.5px">▼ PUT</span>
+              <span id="readiness-put-pct" style="color:var(--fno);font-weight:700">0%</span>
+            </div>
+            <div style="background:var(--bg3);height:6px;border-radius:3px;overflow:hidden;position:relative">
+              <div id="readiness-put-bar" style="height:100%;width:0%;background:var(--fno);border-radius:3px;transition:width .4s ease"></div>
+            </div>
+            <div id="readiness-put-missing" style="font-size:9px;color:var(--text3);margin-top:3px;line-height:1.6"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Position & P&L -->
+      <div style="padding:14px 16px;border-right:1px solid var(--border)">
+        <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">POSITION</div>
+        <div class="sr" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span class="sk">TYPE</span><span class="sval neu" id="sp">--</span></div>
+        <div class="sr" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span class="sk">ENTRY</span><span class="sval neu" id="se">--</span></div>
+        <div class="sr" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span class="sk">SL</span><span class="sval neg" id="se-sl">--</span></div>
+        <div class="sr" style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span class="sk">TARGET</span><span class="sval pos" id="se-tg">--</span></div>
+        <div class="sr" style="display:flex;justify-content:space-between;padding:5px 0"><span class="sk">UNREALISED</span><span class="sval neu" id="su">₹0.00</span></div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="font-size:10px;color:var(--text3)">REALISED P&L</span><span class="pv neu" id="pre" style="font-size:12px">+₹0.00</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="font-size:10px;color:var(--text3)">UNREALISED</span><span class="pv neu" id="pur" style="font-size:12px">+₹0.00</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);margin-top:4px"><span style="font-size:10px;font-weight:700;color:var(--text)">TOTAL P&L</span><span class="pv neu" id="ptot" style="font-size:14px;font-weight:700">+₹0.00</span></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:4px" id="pwr">0% (0W/0L)</div>
+          <div class="gauge" style="margin-top:6px" id="gauge-cc">
+            <div class="gs"></div><div class="gs"></div><div class="gs"></div>
+            <div class="gs"></div><div class="gs"></div>
+          </div>
+          <div style="font-size:9px;color:var(--text3);margin-top:2px" id="tc-count">0 trades</div>
+        </div>
+      </div>
+
+      <!-- Day type + index decision -->
+      <div style="padding:14px 16px">
+        <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">AUTO INDEX · DAY TYPE</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span class="ib ihold" id="dt-badge" style="font-size:11px;padding:4px 10px">UNKNOWN</span>
+          <span style="font-size:11px;color:var(--text2)" id="dt-conf">--%</span>
+        </div>
+        <!-- Score bar -->
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:2px;padding:8px 10px;margin-bottom:8px;font-size:10px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="color:var(--accent)">NIFTY <b id="ind-score-nifty" style="font-size:13px;font-family:var(--fh)">--</b></span>
+            <span style="color:var(--text3)">vs</span>
+            <span style="color:var(--fno)">BANKNIFTY <b id="ind-score-bnf" style="font-size:13px;font-family:var(--fh)">--</b></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3)">
+            <span>margin <b id="ind-score-margin" style="font-family:var(--fh)">--</b></span>
+            <span>selected <b id="ind-score-selected" style="font-family:var(--fh)">--</b></span>
+          </div>
+        </div>
+        <div style="font-size:10px;color:var(--text2);margin-bottom:6px" id="dt-entry-status">--</div>
+        <div id="dt-reason" style="font-size:9px;color:var(--text3);line-height:1.5;word-break:break-word">Waiting for data...</div>
+        <!-- SL badge compact -->
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px">
+          <span style="font-size:9px;color:var(--text3)">SL GUARD</span>
+          <span class="ib ihold" id="sl-badge">INACTIVE</span>
+          <span class="sl-val none" id="sl-upnl-disp" style="font-size:11px;margin-left:auto">₹0.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       SHARED SETTINGS — applies to all indices
+       ═══════════════════════════════════════════════════ -->
+  <div class="panel" style="margin-bottom:14px">
+    <div class="ph" style="cursor:pointer" data-action="toggleSection" data-arg="shared-settings-body">
+      <span class="pt">⚙ SHARED SETTINGS <span style="font-size:9px;color:var(--text3);font-weight:400;letter-spacing:1px">— applies to all indices (NIFTY &amp; BANKNIFTY)</span></span>
+      <span style="font-size:9px;color:var(--text3)" id="shared-settings-toggle">▼ EXPAND</span>
+    </div>
+    <div id="shared-settings-body" style="display:none;padding:14px 16px">
+      <!-- No-trade time windows — shared because time blocks apply regardless of which index is active -->
+      <div class="slbl">🕐 NO-TRADE TIME WINDOWS <span style="font-size:9px;color:var(--text3);font-weight:400;letter-spacing:0">— configured once, applies to NIFTY and BANKNIFTY</span></div>
+      <div style="background:rgba(255,179,0,.06);border:1px solid rgba(255,179,0,.2);border-radius:2px;padding:10px 12px;margin-bottom:14px;font-size:11px;">
+        <div class="tr" style="padding:6px 0">
+          <span class="tl" style="color:var(--warn)">
+            Block Opening (9:15–9:45 AM)
+            <span style="display:block;font-size:9px;color:var(--text3)">Bypassed on TREND/GAP day with 2-candle dir + VWAP + vol + spread confirmed</span>
+          </span>
+          <div class="tog on" id="tog-block-open" data-action="togS" data-key="blockOpen"></div>
+        </div>
+        <div class="tr" style="padding:6px 0;border-bottom:none">
+          <span class="tl" style="color:var(--warn)">
+            Block Lunch Hour (12:30–1:30 PM)
+            <span style="display:block;font-size:9px;color:var(--text3)">New entries blocked · open positions still managed with full SL/trail protection</span>
+          </span>
+          <div class="tog" id="tog-block-lunch" data-action="togS" data-key="blockLunch"></div>
+        </div>
+      </div>
+      <!-- Auto square-off -->
+      <div class="slbl">AUTO SQUARE-OFF</div>
+      <div class="tr" style="margin-bottom:4px"><span class="tl">Auto Square-Off @ 3:10 PM <span style="display:block;font-size:9px;color:var(--text3)">Force-close all positions before market close</span></span><div class="tog on" data-action="togS" data-key="sq"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       INDEX CHIPS + AUTO SELECT
+       ═══════════════════════════════════════════════════ -->
+  <div class="sbar" id="fno-bar" style="display:none;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:14px">
+    <div class="sc fno-chip on" data-action="pickIndex" data-idx="NIFTY">NIFTY 50</div>
+    <div class="sc fno-chip" data-action="pickIndex" data-idx="BANKNIFTY">BANK NIFTY</div>
+    <div class="sc fno-chip" data-action="pickIndex" data-idx="SENSEX" title="BSE SENSEX option symbol format not yet verified — may get 400 errors">SENSEX ⚠</div>
+    <div style="display:flex;align-items:center;gap:6px;margin-left:6px">
+      <button id="auto-idx-toggle" data-action="toggleAutoIdx"
+              style="background:rgba(192,132,252,.1);border:1px solid rgba(192,132,252,.3);color:var(--fno);font-family:var(--fm);font-size:9px;font-weight:700;letter-spacing:1.5px;padding:5px 10px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:all .2s"
+              title="Auto-select index based on day type. Click to disable.">
+        ⟳ AUTO
+      </button>
+      <span id="auto-idx-badge"
+            style="font-size:9px;color:var(--text3);letter-spacing:1px;font-family:var(--fm);background:var(--bg3);border:1px solid var(--border);padding:4px 9px;border-radius:2px">
+        WAITING FOR DATA
+      </span>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       F&O CONTRACT INFO
+       ═══════════════════════════════════════════════════ -->
+  <div class="fno-info" id="fno-info" style="display:none">
+    <div style="font-size:9px;color:var(--fno);letter-spacing:2px;margin-bottom:10px;font-weight:700">F&amp;O CONTRACT DETAILS</div>
+    <div class="fno-grid">
+      <div class="fno-cell"><div class="fno-lbl">INDEX</div><div class="fno-val" id="fno-index">NIFTY</div></div>
+      <div class="fno-cell"><div class="fno-lbl">ATM STRIKE</div><div class="fno-val" id="fno-strike">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">EXPIRY</div><div class="fno-val" id="fno-expiry">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">LOT SIZE</div><div class="fno-val" id="fno-lot">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">CALL SYMBOL</div><div class="fno-val" style="font-size:10px" id="fno-ce-sym">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">PUT SYMBOL</div><div class="fno-val" style="font-size:10px" id="fno-pe-sym">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">SYMBOL STATUS</div><div class="fno-val"><button data-action="refreshSymbols" style="font-size:10px;padding:2px 8px;background:rgba(192,132,252,.15);color:var(--fno);border:1px solid rgba(192,132,252,.4);border-radius:3px;cursor:pointer">🔄 Refresh</button></div></div>
+      <div class="fno-cell"><div class="fno-lbl">CALL LTP</div><div class="fno-val" id="fno-ce-ltp">--</div></div>
+      <div class="fno-cell"><div class="fno-lbl">PUT LTP</div><div class="fno-val" id="fno-pe-ltp">--</div></div>
+      <!-- Demo warmup progress — only visible in true DEMO mode during startup lock -->
+      <div class="fno-cell" id="demo-warmup-cell" style="grid-column:1/-1;display:none">
+        <div class="fno-lbl" style="display:flex;justify-content:space-between;align-items:center">
+          <span>&#9203; DEMO WARMUP &#8212; CONT ENTRIES LOCKED</span>
+          <span id="demo-warmup-label" style="color:var(--fno);font-weight:700">0 / 3 candles</span>
+        </div>
+        <div style="margin-top:5px;height:8px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden">
+          <div id="demo-warmup-bar" style="height:100%;width:0%;background:linear-gradient(90deg,rgba(192,132,252,0.5),var(--fno));border-radius:4px;transition:width 0.4s ease"></div>
+        </div>
+        <div id="demo-warmup-hint" style="font-size:9px;color:var(--text2);margin-top:4px">RSI/EMA settling from previous session &#8212; waiting for fresh candles</div>
+      </div>
+      <div class="fno-cell" style="grid-column:1/-1"><div class="fno-lbl">DATA STATUS</div><div class="fno-val" style="font-size:10px;color:var(--text2)" id="fno-data-status">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       TRADING TESTING LAB — only visible in TRUE DEMO mode
+       ═══════════════════════════════════════════════════ -->
+  <div id="testingLabPanel" style="display:none;margin-bottom:14px">
+    <div class="panel" style="border-color:rgba(255,193,7,.2)">
+      <div class="ph" style="padding:9px 14px;background:rgba(255,193,7,.03)">
+        <span class="pt" style="color:#ffc107;letter-spacing:2px">🧪 TRADING TESTING LAB</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:9px;color:var(--text3);letter-spacing:1px">True Demo only · 5 min behavior · 3 min cooling · loops until reset</span>
+        </div>
+      </div>
+      <div style="padding:14px">
+        <div style="margin-bottom:12px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1.5px;margin-bottom:8px;text-transform:uppercase">Select market behaviors to cycle through:</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0">
+              <input type="checkbox" name="testingLabBehavior" value="GAP_TREND_DAY" style="cursor:pointer;width:14px;height:14px">
+              <span style="font-family:var(--fm);font-size:11px;color:var(--text);letter-spacing:0.5px">GAP_TREND_DAY</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0">
+              <input type="checkbox" name="testingLabBehavior" value="TREND_DAY" style="cursor:pointer;width:14px;height:14px">
+              <span style="font-family:var(--fm);font-size:11px;color:var(--text);letter-spacing:0.5px">TREND_DAY</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0">
+              <input type="checkbox" name="testingLabBehavior" value="SIDEWAYS_DAY" style="cursor:pointer;width:14px;height:14px">
+              <span style="font-family:var(--fm);font-size:11px;color:var(--text);letter-spacing:0.5px">SIDEWAYS_DAY</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0">
+              <input type="checkbox" name="testingLabBehavior" value="FAKE_BREAKOUT_DAY" style="cursor:pointer;width:14px;height:14px">
+              <span style="font-family:var(--fm);font-size:11px;color:var(--text);letter-spacing:0.5px">FAKE_BREAKOUT_DAY</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0">
+              <input type="checkbox" name="testingLabBehavior" value="VOLATILE_EXPIRY_DAY" style="cursor:pointer;width:14px;height:14px">
+              <span style="font-family:var(--fm);font-size:11px;color:var(--text);letter-spacing:0.5px">VOLATILE_EXPIRY_DAY</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button data-action="startTestingLab" id="startTestingLabBtn"
+                  style="flex:1;background:rgba(0,212,170,.15);border:1px solid rgba(0,212,170,.3);color:var(--accent);font-family:var(--fm);font-size:10px;font-weight:700;letter-spacing:1.5px;padding:8px 12px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:all .2s">
+            ▶ START TESTING LAB
+          </button>
+          <button data-action="resetTestingLab" id="resetTestingLabBtn"
+                  style="flex:1;background:rgba(239,83,80,.1);border:1px solid rgba(239,83,80,.3);color:#ef5350;font-family:var(--fm);font-size:10px;font-weight:700;letter-spacing:1.5px;padding:8px 12px;cursor:pointer;border-radius:2px;text-transform:uppercase;transition:all .2s">
+            ◼ RESET TO NATURAL DEMO
+          </button>
+        </div>
+
+        <div id="testingLabStatusCard" style="background:var(--bg3);border:1px solid var(--border);padding:10px;border-radius:2px;margin-bottom:10px">
+          <div style="font-family:var(--fm);font-size:11px;color:var(--text2);margin-bottom:6px">
+            ℹ️ <span id="testingLabStatus" style="color:var(--text3)">Status: Natural True Demo</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;font-family:var(--fm);font-size:10px;color:var(--text3)">
+            <div>PHASE: <span id="testingLabPhase" style="color:var(--text2)">IDLE</span></div>
+            <div>CURRENT: <span id="testingLabCurrent" style="color:var(--accent)">—</span></div>
+            <div>NEXT: <span id="testingLabNext" style="color:var(--text2)">—</span></div>
+            <div>COUNTDOWN: <span id="testingLabCountdown" style="color:var(--text2)">—</span></div>
+            <div>CYCLE: <span id="testingLabCycle" style="color:var(--text2)">0</span></div>
+          </div>
+        </div>
+
+        <div style="background:var(--bg3);border:1px solid var(--border);padding:10px;border-radius:2px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+            <div style="font-family:var(--fm);font-size:10px;letter-spacing:1px;color:var(--text3)">PER-BEHAVIOR PERFORMANCE TRACKING</div>
+            <button data-action="applyTestingLabOptimizer" style="background:rgba(0,212,170,.12);border:1px solid rgba(0,212,170,.28);color:var(--accent);font-family:var(--fm);font-size:9px;font-weight:700;letter-spacing:1.2px;padding:6px 10px;cursor:pointer;border-radius:2px;text-transform:uppercase">⚙ APPLY OPTIMIZER</button>
+          </div>
+          <div id="testingLabOptimizer" style="font-family:var(--fm);font-size:10px;color:var(--text2);margin-bottom:8px">Optimizer: waiting for completed lab trades</div>
+          <div id="testingLabAnalyticsBody" style="overflow:auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════════════
+       LIVE INDICATOR DASHBOARD — collapsible
+       ═══════════════════════════════════════════════════ -->
+  <div id="ind-panel" style="display:none;margin-bottom:14px">
+    <div class="panel fno-panel">
+      <div class="ph" style="padding:9px 14px;cursor:pointer" data-action="toggleSection" data-arg="ind-panel-body">
+        <span class="pt" style="color:var(--fno)">LIVE INDICATORS</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:9px;color:var(--text3);letter-spacing:1px">Updates every tick · Read-only</span>
+          <span style="font-size:9px;color:var(--text3)" id="ind-panel-toggle">▼ EXPAND</span>
+        </div>
+      </div>
+      <div id="ind-panel-body" style="display:none;padding:10px 14px">
+        <!-- Row 1: Index decision + confidence -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr) 2fr;gap:8px;margin-bottom:8px">
+          <div class="ind-cell">
+            <div class="ind-lbl">CHOSEN INDEX</div>
+            <div class="ind-val" id="ind-index" style="color:var(--fno)">--</div>
+            <div class="ind-sub" id="ind-auto-reason">--</div>
+          </div>
+          <div class="ind-cell">
+            <div class="ind-lbl">DAY TYPE</div>
+            <div class="ind-val" id="ind-daytype">--</div>
+            <div class="ind-sub" id="ind-dayconf">--% conf</div>
+          </div>
+          <div class="ind-cell">
+            <div class="ind-lbl">RSI(9)</div>
+            <div class="ind-val" id="ind-rsi">--</div>
+            <div class="ind-sub" id="ind-rsi-zone">--</div>
+          </div>
+          <div class="ind-cell">
+            <div class="ind-lbl">ADX(14)</div>
+            <div class="ind-val" id="ind-adx">--</div>
+            <div class="ind-sub" id="ind-adx-state">--</div>
+          </div>
+          <div class="ind-cell" style="border-left:1px solid var(--border);padding-left:10px">
+            <div class="ind-lbl">SWITCH BLOCKED REASON</div>
+            <div style="font-size:10px;color:var(--text3);line-height:1.6;word-break:break-word" id="ind-block-reason">None</div>
+          </div>
+        </div>
+        <!-- Row 2: EMA / VWAP / BB / Vol -->
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">
+          <div class="ind-cell"><div class="ind-lbl">EMA9</div><div class="ind-val" id="ind-ema9">--</div></div>
+          <div class="ind-cell"><div class="ind-lbl">EMA20</div><div class="ind-val" id="ind-ema20">--</div></div>
+          <div class="ind-cell"><div class="ind-lbl">EMA GAP</div><div class="ind-val" id="ind-ema-gap">--</div><div class="ind-sub" id="ind-ema-dir">--</div></div>
+          <div class="ind-cell"><div class="ind-lbl">VWAP SIDE</div><div class="ind-val" id="ind-vwap-side">--</div><div class="ind-sub" id="ind-vwap-val">₹--</div></div>
+          <div class="ind-cell"><div class="ind-lbl">BB WIDTH %</div><div class="ind-val" id="ind-bbw">--</div><div class="ind-sub" id="ind-bbw-state">--</div></div>
+          <div class="ind-cell"><div class="ind-lbl">VOL RATIO</div><div class="ind-val" id="ind-vol">--</div><div class="ind-sub" id="ind-vol-state">--</div></div>
+        </div>
+
+        <!-- Row 3: Entry readiness full detail — FNO only, additive -->
+        <div id="readiness-detail" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px">ENTRY READINESS — FULL DETAIL</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <!-- CALL full detail -->
+            <div style="background:var(--bg3);border:1px solid rgba(0,230,118,.15);border-radius:2px;padding:10px 12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <span style="color:var(--buy);font-size:11px;font-weight:700;letter-spacing:1px">▲ CALL READINESS</span>
+                <span id="readiness-detail-call-pct" style="color:var(--buy);font-size:18px;font-family:var(--fh);font-weight:700">0%</span>
+              </div>
+              <div style="background:var(--bg4,#1c2a38);height:8px;border-radius:4px;overflow:hidden;margin-bottom:10px">
+                <div id="readiness-detail-call-bar" style="height:100%;width:0%;background:linear-gradient(90deg,rgba(0,230,118,.5),var(--buy));border-radius:4px;transition:width .4s ease"></div>
+              </div>
+              <div id="readiness-detail-call-conditions" style="font-size:10px;line-height:2"></div>
+            </div>
+            <!-- PUT full detail -->
+            <div style="background:var(--bg3);border:1px solid rgba(192,132,252,.15);border-radius:2px;padding:10px 12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <span style="color:var(--fno);font-size:11px;font-weight:700;letter-spacing:1px">▼ PUT READINESS</span>
+                <span id="readiness-detail-put-pct" style="color:var(--fno);font-size:18px;font-family:var(--fh);font-weight:700">0%</span>
+              </div>
+              <div style="background:var(--bg4,#1c2a38);height:8px;border-radius:4px;overflow:hidden;margin-bottom:10px">
+                <div id="readiness-detail-put-bar" style="height:100%;width:0%;background:linear-gradient(90deg,rgba(192,132,252,.5),var(--fno));border-radius:4px;transition:width .4s ease"></div>
+              </div>
+              <div id="readiness-detail-put-conditions" style="font-size:10px;line-height:2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       DETAIL SECTION — scroll to see
+       ═══════════════════════════════════════════════════ -->
+  <div style="margin-bottom:6px;display:flex;align-items:center;gap:10px">
+    <div style="flex:1;height:1px;background:var(--border)"></div>
+    <span style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;white-space:nowrap">DETAILED VIEW — scroll down</span>
+    <div style="flex:1;height:1px;background:var(--border)"></div>
+  </div>
+
+
+  <!-- STOP LOSS PANEL -->
+  <div class="sl-panel">
+    <div class="ph" style="cursor:pointer" data-action="toggleSection" data-arg="sl-panel-body">
+      <span class="pt">STOP LOSS &amp; TARGET</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="ib ihold" id="sl-badge2">INACTIVE</span>
+        <span style="font-size:9px;color:var(--text3)" id="sl-panel-toggle">▼ EXPAND</span>
+      </div>
+    </div>
+    <div class="pb" id="sl-panel-body" style="display:none">
+      <div class="slbl">STOP LOSS TYPE</div>
+      <div class="sl-type-row">
+        <div class="sl-type-btn fixed on" id="sl-type-fixed" data-action="setSLType" data-arg="fixed">FIXED ₹<br><span style="font-size:9px;opacity:.7">Exact price</span></div>
+        <div class="sl-type-btn pct"      id="sl-type-pct"   data-action="setSLType" data-arg="pct">% BASED<br><span style="font-size:9px;opacity:.7">% below entry</span></div>
+        <div class="sl-type-btn atr"      id="sl-type-atr"   data-action="setSLType" data-arg="atr">ATR BASED<br><span style="font-size:9px;opacity:.7">Auto from ATR</span></div>
+      </div>
+      <div class="sl-grid">
+        <div class="cf" id="sl-fixed-grp"><label>STOP LOSS PRICE (₹)</label><input type="number" id="sl-price" placeholder="e.g. 1320.00" step="0.05" style="border-color:rgba(255,68,68,.4);color:var(--sell)"/></div>
+        <div class="cf" id="sl-pct-grp" style="display:none"><label>STOP LOSS %</label><input type="number" id="sl-pct" value="1.5" step="0.1" min="0.1" max="20" style="border-color:rgba(0,212,170,.4)"/></div>
+        <div class="cf" id="sl-atr-grp" style="display:none"><label>ATR MULTIPLIER</label><input type="number" id="sl-atr-mult" value="1.5" step="0.1" min="0.5" max="5" style="border-color:rgba(255,179,0,.4);color:var(--warn)"/></div>
+        <div class="cf"><label>TARGET PRICE (₹) — optional</label><input type="number" id="tg-price" placeholder="e.g. 1390.00" step="0.05" style="border-color:rgba(0,230,118,.4);color:var(--buy)"/></div>
+        <div class="cf"><label>RISK : REWARD</label><input type="text" id="rr-display" value="--" readonly style="color:var(--accent);cursor:default;background:var(--bg)"/></div>
+      </div>
+
+
+
+      <div class="sl-status">
+        <div class="slbl" style="margin-bottom:8px">LIVE STATUS</div>
+        <div class="sl-row"><span class="sl-key">ENTRY PRICE</span><span class="sl-val none" id="sl-entry-disp">--</span></div>
+        <div class="sl-row"><span class="sl-key">STOP LOSS</span><span class="sl-val none" id="sl-price-disp">--</span></div>
+        <div class="sl-row"><span class="sl-key">TARGET PRICE</span><span class="sl-val none" id="tg-price-disp">--</span></div>
+        <div class="sl-row"><span class="sl-key">CURRENT PRICE</span><span class="sl-val none" id="sl-ltp-disp">--</span></div>
+        <div class="sl-row"><span class="sl-key">UNREALISED P&L</span><span class="sl-val none" id="sl-upnl-disp2">₹0.00</span></div>
+        <div class="sl-row"><span class="sl-key">DISTANCE TO SL</span><span class="sl-val none" id="sl-dist-disp">--</span></div>
+      </div>
+      <div class="sl-hit" id="sl-hit-msg">⛔ STOP LOSS HIT — Position closed automatically</div>
+      <div class="tg-hit" id="tg-hit-msg">🎯 PRICE TARGET HIT — Position closed at profit</div>
+    </div>
+  </div>
+
+  <!-- DETAIL SECTION — 3-column grid -->
+  <div class="g3" style="margin-bottom:14px">
+
+    <!-- Column 1: Full indicators panel -->
+    <div class="panel">
+      <div class="ph"><span class="pt">INDICATORS</span><span style="font-size:9px;color:var(--text3)" id="ind-subtitle">EMA 9/21 · RSI 14 · VWAP</span></div>
+      <div class="pb" id="ind-body">
+        <div id="cash-inds">
+          <div class="ir"><span class="il">EMA (9)</span><span class="iv" id="ie9">--</span><span class="ib ihold" id="be">--</span></div>
+          <div class="ir"><span class="il">EMA (21)</span><span class="iv" id="ie21">--</span><span class="ib ihold">SLOW</span></div>
+          <div class="ir"><span class="il">RSI (14)</span><span class="iv" id="irsi">--</span><span class="ib ihold" id="br">--</span></div>
+          <div class="ir"><span class="il">VWAP</span><span class="iv" id="ivwap">--</span><span class="ib ihold" id="bv">--</span></div>
+          <div class="ir"><span class="il">ATR (14)</span><span class="iv" id="iatr">--</span><span class="ib ihold">NEUTRAL</span></div>
+          <div class="ir"><span class="il">PRICE vs VWAP</span><span class="iv" id="ivwap-dist">--</span><span class="ib ihold" id="bvwap-pos">--</span></div>
+        </div>
+        <div id="fno-inds" style="display:none">
+          <div class="ir"><span class="il">RSI (9) — F&amp;O</span><span class="iv" id="fno-rsi-val" style="font-size:16px;font-family:var(--fh)">--</span><span class="ib ihold" id="fno-rsi-badge">--</span></div>
+          <div class="ir"><span class="il">RSI ZONE</span><span class="iv" id="fno-rsi-zone">--</span><span class="ib ihold" id="fno-zone-badge">--</span></div>
+          <div class="ir"><span class="il">VWAP (5-min candles)</span><span class="iv" id="fno-vwap-val">--</span><span class="ib ihold" id="fno-vwap-badge">--</span></div>
+          <div class="ir"><span class="il">EMA (9) — 5min</span><span class="iv" id="fno-ema9-val">--</span><span class="ib ihold" id="fno-ema9-badge">--</span></div>
+          <div class="ir"><span class="il">EMA (20) — 5min</span><span class="iv" id="fno-ema20-val">--</span><span class="ib ihold" id="fno-ema20-badge">--</span></div>
+          <div class="ir"><span class="il">EMA CROSS</span><span class="iv" id="fno-ema-cross">--</span><span class="ib ihold" id="fno-ema-cross-badge">--</span></div>
+          <div class="ir"><span class="il">BB Upper (20,2)</span><span class="iv" id="fno-bb-upper">--</span><span class="ib ihold" id="fno-bb-upper-st">--</span></div>
+          <div class="ir"><span class="il">BB Middle (SMA20)</span><span class="iv" id="fno-bb-mid">--</span><span class="ib ihold" id="fno-bb-mid-st">--</span></div>
+          <div class="ir"><span class="il">BB Lower (20,2)</span><span class="iv" id="fno-bb-lower">--</span><span class="ib ihold" id="fno-bb-lower-st">--</span></div>
+          <div class="ir"><span class="il">BB Signal</span><span class="iv" id="fno-bb-sig">--</span><span class="ib ihold" id="fno-bb-sig-badge">--</span></div>
+          <div class="ir"><span class="il">Volume vs Avg</span><span class="iv" id="fno-vol-ratio">--</span><span class="ib ihold" id="fno-vol-badge">--</span></div>
+          <div class="ir"><span class="il">CALL ENTRY &gt; 50</span><span class="iv" id="fno-call-level">50</span><span class="ib ihold" id="fno-call-status">WATCHING</span></div>
+          <div class="ir"><span class="il">AUTO INDEX SL</span><span class="iv" id="fno-index-sl-val">--</span><span class="ib ihold" id="fno-index-sl-badge">INACTIVE</span></div>
+          <div class="ir"><span class="il">CALL EXIT (source-aware)</span><span class="iv" id="fno-call-exit" style="font-size:9px;letter-spacing:.5px">--</span><span class="ib ihold" id="fno-call-exit-st">--</span></div>
+          <div class="ir"><span class="il">PUT ENTRY ≤ 40</span><span class="iv" id="fno-put-level">40</span><span class="ib ihold" id="fno-put-status">WATCHING</span></div>
+          <div class="ir"><span class="il">PUT EXIT (source-aware)</span><span class="iv" id="fno-put-exit" style="font-size:9px;letter-spacing:.5px">--</span><span class="ib ihold" id="fno-put-exit-st">--</span></div>
+          <div style="padding:10px 0">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-bottom:4px">
+              <span>RSI METER</span><span id="fno-rsi-num" style="color:var(--fno)">--</span>
+            </div>
+            <div class="rsi-track">
+              <div class="rsi-fill" id="rsi-fill" style="width:0%;background:var(--text3)"></div>
+              <div class="rsi-marker" style="left:40%"></div>
+              <div class="rsi-marker" style="left:45%"></div>
+              <div class="rsi-marker" style="left:50%"></div>
+              <div class="rsi-marker" style="left:65%"></div>
+            </div>
+            <div class="rsi-zones">
+              <span style="color:var(--fno)">PUT≤40</span>
+              <span style="color:var(--warn)">EXIT45</span>
+              <span style="color:var(--accent)">CALL&gt;50</span>
+              <span style="color:var(--buy)">EXIT65</span>
+              <span>100</span>
+            </div>
+          </div>
+          <div style="margin-top:6px;border-top:1px solid var(--border);padding-top:8px">
+            <div class="ir" style="align-items:flex-start;gap:6px">
+              <span class="il" style="padding-top:2px">DAY TYPE</span>
+              <div style="flex:1;min-width:0">
+                <span class="ib ihold" id="dt2-badge" style="font-size:10px;letter-spacing:.5px;padding:3px 8px">UNKNOWN</span>
+                <span style="font-size:11px;color:var(--text2);margin-left:6px" id="dt2-conf">--</span>
+                <div id="dt2-reason" style="font-size:9px;color:var(--text3);margin-top:3px;line-height:1.5;word-break:break-word">Waiting for data...</div>
+              </div>
+            </div>
+            <div class="ir" style="margin-top:4px"><span class="il">DYNAMIC RISK</span><span class="iv" id="dt-risk">--</span><span class="ib ihold" id="dt-risk-badge">BASE</span></div>
+            <div class="ir"><span class="il">LOT OVERRIDE</span><span class="iv" id="dt-lots">--</span><span class="ib ihold" id="dt-lots-badge">BASE</span></div>
+            <div class="ir"><span class="il">ENTRY STATUS</span><span class="iv" style="font-size:11px" id="dt2-entry-status">--</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Column 2: Algo engine config -->
+    <div class="panel">
+      <div class="ph" style="cursor:pointer" data-action="toggleSection" data-arg="eng-cfg-body">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="pt" id="eng-title">ALGO ENGINE — CASH</span>
+          <span class="ib ihold" id="ebadge2">STOPPED</span>
+        </div>
+        <span style="font-size:9px;color:var(--text3)" id="eng-cfg-body-toggle">▲ COLLAPSE</span>
+      </div>
+      <div id="eng-cfg-body" style="display:block">
+      <div class="pb">
+        <div id="cash-cfg">
+          <div class="slbl">RISK SETTINGS</div>
+          <div class="cg">
+            <div class="cf"><label>CAPITAL (₹)</label><input type="number" id="cc" value="5000"/></div>
+            <div class="cf"><label>MAX QTY</label><input type="number" id="cq" value="5"/></div>
+            <div class="cf"><label>RISK %</label><input type="number" id="cr" value="1" step="0.1"/></div>
+            <div class="cf"><label>MAX DAILY LOSS (₹)</label><input type="number" id="cl" value="500"/></div>
+            <div class="cf"><label>EMA FAST</label><input type="number" id="cef" value="9"/></div>
+            <div class="cf"><label>EMA SLOW</label><input type="number" id="ces" value="21"/></div>
+            <div class="cf"><label>RSI PERIOD</label><input type="number" id="crp" value="14"/></div>
+            <div class="cf"><label>PRODUCT</label>
+              <select id="cprod"><option value="MIS">MIS (Intraday)</option><option value="CNC">CNC (Delivery)</option></select>
+            </div>
+          </div>
+          <div class="div"></div>
+          <div class="slbl">STRATEGIES</div>
+          <div class="tr"><span class="tl">EMA Crossover</span><div class="tog on" data-action="togS" data-key="ema"></div></div>
+          <div class="tr"><span class="tl">RSI Reversal</span><div class="tog on" data-action="togS" data-key="rsi"></div></div>
+          <div class="tr">
+            <span class="tl">VWAP <span id="vwap-mode-lbl" style="font-size:9px;color:var(--accent);margin-left:4px">TREND</span></span>
+            <div class="tog on" data-action="togS" data-key="vwap"></div>
+          </div>
+          <div class="tr" style="padding-left:12px;border-left:2px solid var(--border)">
+            <span class="tl" style="font-size:10px;color:var(--text3)">VWAP Mode</span>
+            <div style="display:flex;gap:4px">
+              <button id="vwap-btn-trend" data-action="setVwapMode" data-arg="trend" style="padding:3px 8px;font-size:9px;font-family:var(--fm);font-weight:700;cursor:pointer;border-radius:2px;background:rgba(0,212,170,.2);color:var(--accent);border:1px solid var(--accent)">TREND</button>
+              <button id="vwap-btn-rev"   data-action="setVwapMode" data-arg="reversion" style="padding:3px 8px;font-size:9px;font-family:var(--fm);font-weight:700;cursor:pointer;border-radius:2px;background:transparent;color:var(--text3);border:1px solid var(--border)">REVERSION</button>
+            </div>
+          </div>
+          <div class="tr"><span class="tl">VWAP Gate <span style="font-size:9px;color:var(--text3)">Block wrong side</span></span><div class="tog on" data-action="togS" data-key="vwapGate"></div></div>
+        </div>
+        <div id="fno-cfg" style="display:none">
+          <div class="slbl">F&amp;O RSI STRATEGY SETTINGS</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-2px 0 12px;padding:8px 12px;background:rgba(0,212,170,.06);border:1px solid rgba(0,212,170,.18);border-radius:2px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--accent);font-size:11px;font-weight:700;">
+              <input type="checkbox" id="fno-auto-risk" checked style="width:14px;height:14px;accent-color:var(--accent);">
+              ⚡ AUTO RISK PROFILE
+            </label>
+            <span style="font-size:10px;color:var(--text3)">Auto derives risk from capital. Switch off for manual override.</span>
+          </div>
+          <div class="cg">
+            <div class="cf"><label>CAPITAL (₹)</label><input type="number" id="fno-cap" value="5000" min="1"/></div>
+            <div class="cf"><label>MAX DAILY LOSS (₹)</label><input type="number" id="fno-loss" value="1500" min="1"/></div>
+            <div class="cf"><label>PER-TRADE HARD STOP (₹)</label><input type="number" id="fno-trade-hard-stop" value="1500" min="1" title="Maximum loss on a single trade before emergency exit. Independent of the daily loss limit."/></div>
+            <div class="cf"><label>PREMIUM SL %</label><input type="number" id="fno-prem-sl" value="20" min="5" max="80" step="5"/></div>
+            <div class="cf"><label>RISK PER TRADE %</label><input type="number" id="fno-risk-pct" value="2" min="0.5" max="10" step="0.5" title="% of capital to risk per trade — drives auto lot sizing"/></div>
+            <div class="cf"><label>MAX LOTS (ceiling)</label><input type="number" id="fno-lots" value="10" min="1" max="10" step="1"/></div>
+            <div class="cf"><label>MIN LOTS (floor)</label><input type="number" id="fno-min-lots" value="1" min="1" max="5" step="1"/></div>
+          </div>
+          <div style="margin:-4px 0 12px;padding:8px 12px;background:rgba(255,68,68,.05);border:1px solid rgba(255,68,68,.2);border-radius:2px;font-size:11px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--sell);">
+              <input type="checkbox" id="fno-force-min-lot" style="width:14px;height:14px;accent-color:var(--sell);">
+              FORCE MIN LOT — override skip when safe size &lt; min lots
+              <span style="color:var(--text3);font-size:9px">(adds risk)</span>
+            </label>
+          </div>
+          <div style="background:rgba(255,179,0,.05);border:1px solid rgba(255,179,0,.18);border-radius:2px;padding:10px 12px;margin-bottom:12px;">
+            <div style="font-size:9px;color:var(--warn);letter-spacing:2px;font-weight:700;margin-bottom:8px">⚡ SPREAD / SLIPPAGE GUARD</div>
+            <div class="cg">
+              <div class="cf"><label>MAX SPREAD %</label><input type="number" id="fno-max-spread-pct" value="1.2" min="0.5" max="5" step="0.1"/></div>
+              <div class="cf"><label>MAX SPREAD ₹</label><input type="number" id="fno-max-spread-pts" value="8" min="1" max="50" step="1"/></div>
+              <div class="cf"><label>MAX SLIPPAGE %</label><input type="number" id="fno-max-slip-pct" value="1.5" min="0.5" max="10" step="0.5"/></div>
+              <div class="cf"><label>MAX PREM JUMP %</label><input type="number" id="fno-max-prem-jump" value="2" min="0.5" max="10" step="0.5"/></div>
+            </div>
+          </div>
+          <div style="background:rgba(0,212,170,.04);border:1px solid rgba(0,212,170,.15);border-radius:2px;padding:10px 12px;margin-bottom:12px;">
+            <div style="font-size:9px;color:var(--accent);letter-spacing:2px;font-weight:700;margin-bottom:6px">📐 PREMIUM ATR SIZING</div>
+            <div class="cg" style="grid-template-columns:1fr 1fr">
+              <div class="cf"><label>OPT ATR MULTIPLIER</label><input type="number" id="fno-opt-atr-mult" value="1.5" min="1.0" max="2.5" step="0.1"/></div>
+              <div class="cf"><label>MIN ENTRY SCORE</label><input type="number" id="fno-min-entry-score" value="4" min="1" max="10" step="1"/></div>
+            </div>
+            <div style="background:var(--bg3);border:1px solid var(--border);border-radius:2px;padding:8px 10px;font-size:10px;color:var(--text2)" id="entry-score-display">Score: -- | Threshold: -- | Components: waiting for data</div>
+          </div>
+          <div style="background:rgba(0,212,170,.05);border:1px solid rgba(0,212,170,.15);border-radius:2px;padding:9px 12px;margin-bottom:12px;font-size:11px;">
+            <div style="color:var(--accent);font-weight:700;letter-spacing:1px;margin-bottom:4px">AUTO LOT SIZING — INDEX NORMALISED</div>
+            <div style="color:var(--text2);line-height:1.9" id="lot-size-preview">
+              Lots = RiskBudget ÷ (SL × lot_size) — computed live from premium ATR<br>
+              <span style="color:var(--text3);font-size:10px">
+                NIFTY cap: <b id="nifty-lot-cap" style="color:var(--accent)">6</b> lots max &nbsp;|&nbsp;
+                BANKNIFTY cap: <b id="bnf-lot-cap" style="color:var(--fno)">4</b> lots max &nbsp;|&nbsp;
+                Active ceiling: <b id="active-lot-cap" style="color:var(--warn)">--</b>
+              </span>
+            </div>
+          </div>
+          <div style="margin:8px 0 12px;padding:8px 12px;background:rgba(192,132,252,.06);border:1px solid rgba(192,132,252,.2);border-radius:2px;font-size:11px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--fno);">
+              <input type="checkbox" id="fno-partial" checked style="width:14px;height:14px;accent-color:var(--fno);">
+              PARTIAL BOOKING — Exit 50% at 1R → trail rest from 1.5R &nbsp;
+              <span style="color:var(--text2)">(requires ≥2 lots)</span>
+            </label>
+          </div>
+          <div class="div"></div>
+          <div class="slbl">RSI(9) RULES</div>
+          <div class="tr"><span class="tl">Min RSI data points before signal<span style="display:block;font-size:9px;color:var(--text3)">Requires 19+ candles to warm indicators</span></span><span class="ib ibuy">19 CANDLES</span></div>
+          <div class="tr"><span class="tl">2-tick confirmation required<span style="display:block;font-size:9px;color:var(--text3)">Signal must hold 2 consecutive ticks</span></span><span class="ib ibuy">ENFORCED</span></div>
+          <div class="tr"><span class="tl">EMA + VWAP gate active in F&amp;O mode</span><span class="ib ibuy">ENFORCED</span></div>
+          <div class="tr"><span class="tl">CALL BUY entry</span><span class="sval pos" style="font-size:10px">RSI &gt;55 + EMA bull + above VWAP + prev high break</span></div>
+          <div class="tr"><span class="tl">PUT BUY entry</span><span class="sval fno" style="font-size:10px">RSI &lt;45 + EMA bear + below VWAP + prev low break</span></div>
+          <div class="tr"><span class="tl">Premium SL</span><span class="sval neg" style="font-size:11px" id="prem-sl-display">20% drop → auto exit</span></div>
+          <div class="tr"><span class="tl">Max 1 F&amp;O position at a time</span><span class="ib ibuy">ENFORCED</span></div>
+          <div class="tr"><span class="tl">Strike / Expiry</span><span class="sval neu" style="font-size:11px">ATM · Auto expiry</span></div>
+          <div class="tr"><span class="tl">Lot Size</span><span class="sval fno" style="font-size:11px" id="fno-lot-cfg">—</span></div>
+        </div>
+        </div><!-- end pb -->
+      </div><!-- end eng-cfg-body -->
+    </div>
+
+    <!-- Column 3: Manual order + SL panel + daily loss gauge -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="panel">
+        <div class="ph"><span class="pt">MANUAL ORDER</span><span style="font-size:10px;color:var(--text3)" id="msym">RELIANCE · NSE</span></div>
+        <div class="pb">
+          <div class="mg">
+            <!-- Stock selector dropdown — syncs with chip bar -->
+            <div class="cf" style="grid-column:1/-1">
+              <label>STOCK</label>
+              <select id="man-stock" style="width:100%" data-change="manPickStock">
+                <option value="RELIANCE">RELIANCE</option>
+                <option value="TCS">TCS</option>
+                <option value="INFY">INFY</option>
+                <option value="HDFCBANK">HDFCBANK</option>
+                <option value="SBIN">SBIN</option>
+                <option value="WIPRO">WIPRO</option>
+                <option value="GAIL">GAIL</option>
+                <option value="ONGC">ONGC</option>
+                <option value="BAJFINANCE">BAJFINANCE</option>
+                <option value="ICICIBANK">ICICIBANK</option>
+                <option value="KOTAKBANK">KOTAKBANK</option>
+                <option value="AXISBANK">AXISBANK</option>
+                <option value="LT">L&amp;T</option>
+                <option value="TITAN">TITAN</option>
+                <option value="MARUTI">MARUTI</option>
+                <option value="ADANIENT">ADANIENT</option>
+              </select>
+            </div>
+            <div class="cf"><label>QUANTITY</label><input type="number" id="mq" value="1" min="1"/></div>
+            <div class="cf"><label>TYPE</label>
+              <select id="mot" data-change="motToggleLimit">
+                <option>MARKET</option><option>LIMIT</option>
+              </select>
+            </div>
+            <div class="cf" id="mpg" style="display:none"><label>LIMIT PRICE</label><input type="number" id="mp" placeholder="0.00"/></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <button class="bbuy"  data-action="manOrd" data-arg="BUY">▲ BUY</button>
+            <button class="bsell" data-action="manOrd" data-arg="SELL">▼ SELL</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><span class="pt">DAILY LOSS LIMIT</span></div>
+        <div class="pb">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1.5px;margin-bottom:8px">P&L summary shown in Command Center above</div>
+          <div class="gauge" id="gauge"><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div><div class="gs"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- hidden anchor for JS references to sig-panel-title/sub -->
+  <div id="sig-panel" style="display:none">
+    <span id="sig-panel-title"></span><span id="sig-panel-sub"></span>
+  </div>
+
+  <!-- TABBED PANEL: Orders / Log / Journal / Backtester -->
+  <div class="panel" style="margin-bottom:24px" id="bottom-panel">
+    <!-- Tab headers -->
+    <div class="ph" style="padding:0;gap:0;border-bottom:1px solid var(--border);">
+      <div style="display:flex;flex:1;overflow-x:auto">
+        <button class="btab on" id="btab-orders"  data-action="switchBTab" data-arg="orders" >ORDER BOOK</button>
+        <button class="btab"    id="btab-log"     data-action="switchBTab" data-arg="log"    >ACTIVITY LOG</button>
+        <button class="btab"    id="btab-journal" data-action="switchBTab" data-arg="journal" >📒 JOURNAL</button>
+        <button class="btab"    id="btab-perf"    data-action="switchBTab" data-arg="perf"   >📈 PERFORMANCE</button>
+        <button class="btab"    id="btab-equity"  data-action="switchBTab" data-arg="equity" >💹 EQUITY</button>
+        <button class="btab"    id="btab-bt"      data-action="switchBTab" data-arg="bt"     >📊 BACKTESTER</button>
+      </div>
+      <div style="display:flex;gap:6px;padding:6px 10px;flex-shrink:0">
+        <button class="bsm boo" id="panel-action-btn" data-action="panelAction">CLEAR</button>
+        <button class="bsm boo" id="panel-export-btn" data-action="panelExport" style="display:none">⬇ CSV</button>
+      </div>
+    </div>
+
+    <!-- Tab: Orders -->
+    <div id="bpane-orders" style="overflow-x:auto">
+      <table class="ot">
+        <thead><tr><th>TIME</th><th>SYMBOL</th><th>TYPE</th><th>QTY</th><th>PRICE</th><th>SEGMENT</th><th>STATUS</th><th>P&L</th></tr></thead>
+        <tbody id="otb"><tr><td colspan="8" class="empty">No orders yet.</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- Tab: Log -->
+    <div id="bpane-log" style="display:none;padding:0">
+      <div id="logbox"></div>
+    </div>
+
+    <!-- Tab: Journal -->
+    <div id="bpane-journal" style="display:none">
+      <!-- Sub-tabs -->
+      <div style="display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg)">
+        <button class="btab-sm on" id="jsubtab-trades"  data-action="switchJTab" data-arg="trades" >TRADES</button>
+        <button class="btab-sm"    id="jsubtab-signals" data-action="switchJTab" data-arg="signals">SIGNALS</button>
+        <button class="btab-sm"    id="jsubtab-summary" data-action="switchJTab" data-arg="summary">SUMMARY</button>
+        <button class="btab-sm"    id="jsubtab-clearj"  data-action="clearJournal" style="margin-left:auto;color:var(--warn);border-color:rgba(255,179,0,.3)" title="Clear all trade and signal records for this session">🗑 CLEAR</button>
+      </div>
+      <div id="jpane-trades"  style="overflow-x:auto"></div>
+      <div id="jpane-signals" style="overflow-x:auto;display:none"></div>
+      <div id="jpane-summary" style="display:none;padding:14px"></div>
+    </div>
+
+    <!-- Tab: Performance Stats -->
+    <div id="bpane-perf" style="display:none">
+      <!-- Row 1: Source and Day Type -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:200px">
+
+        <!-- Signal source breakdown -->
+        <div style="border-right:1px solid var(--border);padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">By Signal Source</div>
+          <table class="jt" id="perf-src-table">
+            <thead><tr><th>Source</th><th>Trades</th><th>Win%</th><th>Avg Win ₹</th><th>Avg Loss ₹</th><th>P&L ₹</th></tr></thead>
+            <tbody id="perf-src-body"><tr><td colspan="6" class="empty">No trades yet</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- Day type breakdown -->
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">By Day Type</div>
+          <table class="jt" id="perf-dt-table">
+            <thead><tr><th>Day Type</th><th>Trades</th><th>Win%</th><th>Avg Win ₹</th><th>Avg Loss ₹</th><th>P&L ₹</th></tr></thead>
+            <tbody id="perf-dt-body"><tr><td colspan="6" class="empty">No trades yet</td></tr></tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <!-- Row 2: Mode and Score -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--border)">
+        
+        <!-- 🔍 BY MODE -->
+        <div style="border-right:1px solid var(--border);padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">🔍 By Mode (OPENING vs STRUCTURED)</div>
+          <table class="jt">
+            <thead><tr><th>Mode</th><th>Trades</th><th>Win%</th><th>P&L ₹</th></tr></thead>
+            <tbody id="perf-mode-body"><tr><td colspan="4" class="empty">No trades yet</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- 🎯 BY SCORE BUCKET -->
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">🎯 By Score Bucket</div>
+          <table class="jt">
+            <thead><tr><th>Score Range</th><th>Trades</th><th>Win%</th><th>P&L ₹</th></tr></thead>
+            <tbody id="perf-score-body"><tr><td colspan="4" class="empty">No trades yet</td></tr></tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <!-- Row 3: Exit Quality and Session Summary -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--border)">
+
+        <!-- Exit quality -->
+        <div style="border-right:1px solid var(--border);padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">By Exit Quality</div>
+          <table class="jt">
+            <thead><tr><th>Quality</th><th>Count</th><th>%</th><th>Implication</th></tr></thead>
+            <tbody id="perf-eq-body"><tr><td colspan="4" class="empty">No trades yet</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- Session summary stats -->
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Session Summary</div>
+          <div id="perf-summary-body" style="font-size:11px;color:var(--text2);line-height:2">
+            <div style="color:var(--text3)">Start trading to see session stats here.</div>
+          </div>
+        </div>
+
+      </div>
+      
+      <!-- Row 4: Equity Curve -->
+      <div style="border-top:1px solid var(--border);padding:14px">
+        <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">📈 Equity Curve</div>
+        <canvas id="equity-curve" width="800" height="150" style="width:100%;height:150px;background:rgba(0,0,0,0.2);border-radius:4px"></canvas>
+      </div>
+
+    </div>
+
+    <!-- Tab: Equity Ledger -->
+    <div id="bpane-equity" style="display:none">
+      <div style="display:flex;align-items:center;gap:10px;justify-content:space-between;padding:14px;border-bottom:1px solid var(--border)">
+        <div>
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase">Persistent Capital Analytics</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px">Built automatically from closed trades. No CSV upload needed.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="equity-mode-filter" style="background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:11px">
+            <option value="ALL">ALL MODES</option>
+            <option value="DEMO">DEMO</option>
+            <option value="PAPER">PAPER</option>
+            <option value="LIVE">LIVE</option>
+          </select>
+          <select id="equity-window-filter" style="background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:11px">
+            <option value="ALL">ALL TIME</option>
+            <option value="30D">LAST 30D</option>
+            <option value="7D">LAST 7D</option>
+          </select>
+          <button id="equity-clear-btn" type="button" style="padding:6px 10px;background:rgba(255,179,0,.08);border:1px solid rgba(255,179,0,.25);border-radius:5px;color:var(--warn);font-size:11px;cursor:pointer">🗑 CLEAR LEDGER</button>
+        </div>
+      </div>
+      <div id="equity-metrics" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:14px"></div>
+      <div style="display:grid;grid-template-columns:1.4fr .9fr;gap:0;border-top:1px solid var(--border)">
+        <div style="padding:14px;border-right:1px solid var(--border)">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Equity Curve</div>
+          <canvas id="equity-ledger-curve" width="900" height="190" style="width:100%;height:190px;background:rgba(0,0,0,.18);border-radius:6px"></canvas>
+        </div>
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Daily Summary</div>
+          <div id="equity-daily-summary" style="font-size:11px;color:var(--text2)"></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--border)">
+        <div style="padding:14px;border-right:1px solid var(--border)">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">By Setup</div>
+          <table class="jt">
+            <thead><tr><th>Setup</th><th>Trades</th><th>Win%</th><th>Net ₹</th></tr></thead>
+            <tbody id="equity-setup-body"><tr><td colspan="4" class="empty">No closed trades yet</td></tr></tbody>
+          </table>
+        </div>
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Recent Closed Trades</div>
+          <table class="jt">
+            <thead><tr><th>Date</th><th>Mode</th><th>Type</th><th>Net ₹</th></tr></thead>
+            <tbody id="equity-recent-body"><tr><td colspan="4" class="empty">No closed trades yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--border)">
+        <div style="padding:14px;border-right:1px solid var(--border)">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Loss Buckets</div>
+          <table class="jt">
+            <thead><tr><th>Bucket</th><th>Count</th><th>Net ₹</th><th>Top Exit</th><th>Top Setup</th></tr></thead>
+            <tbody id="equity-loss-body"><tr><td colspan="5" class="empty">No losing trades yet</td></tr></tbody>
+          </table>
+        </div>
+        <div style="padding:14px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Positive Trade Comparator</div>
+          <div id="equity-compare-body" style="font-size:11px;color:var(--text2)"><div style="color:var(--text3)">No comparator data yet.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Backtest Engine -->
+    <div id="bpane-bt" style="display:none;padding:14px">
+
+      <!-- Controls row -->
+      <div style="display:grid;grid-template-columns:140px 180px 180px 1fr 120px 110px 110px;gap:8px;margin-bottom:12px;align-items:end">
+        <div>
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">INDEX</div>
+          <select id="bt-index-sel" data-change="btOnIndexChange" style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:12px">
+            <option value="BANKNIFTY">BANK NIFTY</option>
+            <option value="NIFTY">NIFTY 50</option>
+          </select>
+        </div>
+        <div>
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">SINGLE DATE</div>
+          <input id="bt-date-input" type="date" style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:12px;box-sizing:border-box">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div>
+            <div style="font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">BATCH FROM</div>
+            <input id="bt-date-from" type="date" style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:12px;box-sizing:border-box">
+          </div>
+          <div>
+            <div style="font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">TO</div>
+            <input id="bt-date-to" type="date" style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:12px;box-sizing:border-box">
+          </div>
+        </div>
+        <div>
+          <div style="font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">SPEED</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="range" min="1" max="4" value="2" data-input="btSpeedChange" style="flex:1;accent-color:var(--fno)">
+            <span id="bt-speed-lbl" style="font-size:10px;color:var(--fno);white-space:nowrap;width:56px">▶ Normal</span>
+          </div>
+        </div>
+        <div>
+          <button id="bt-run-btn" data-action="btRunBacktest" style="width:100%;padding:7px 0;background:rgba(99,179,237,.15);border:1px solid rgba(99,179,237,.4);border-radius:5px;color:#63b3ed;font-weight:700;font-size:12px;cursor:pointer">▶ Run</button>
+        </div>
+        <div>
+          <button data-action="btRunBatch" style="width:100%;padding:7px 0;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.3);border-radius:5px;color:#a855f7;font-weight:700;font-size:12px;cursor:pointer">📅 Batch</button>
+        </div>
+        <div>
+          <button id="bt-pause-btn" data-action="btPauseResume" style="display:none;width:100%;padding:7px 0;background:rgba(255,179,0,.1);border:1px solid rgba(255,179,0,.3);border-radius:5px;color:var(--warn);font-weight:700;font-size:12px;cursor:pointer">⏸ Pause</button>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div style="margin-bottom:12px">
+        <div style="background:var(--border);border-radius:3px;height:3px;overflow:hidden;margin-bottom:4px">
+          <div id="bt-progress-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#63b3ed,#00d4aa);transition:width .08s"></div>
+        </div>
+        <div id="bt-progress-lbl" style="font-size:10px;color:var(--text3)">Ready — select a date and click Run</div>
+      </div>
+
+      <!-- Summary stats row -->
+      <div id="bt-summary" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-bottom:14px"></div>
+
+      <!-- Main content: trades + sidebar -->
+      <div style="display:grid;grid-template-columns:1fr 240px;gap:14px">
+
+        <!-- Trades table -->
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:9px;color:var(--text3);font-weight:600;letter-spacing:1px;text-transform:uppercase">TRADES</span>
+            <button data-action="btExportCSV" style="padding:3px 10px;background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.25);border-radius:4px;color:var(--buy);font-size:10px;cursor:pointer">⬇ CSV</button>
+          </div>
+          <div style="overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--border);border-radius:5px">
+            <table style="width:100%;border-collapse:collapse;font-size:11px">
+              <thead>
+                <tr style="color:var(--text3);border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0">
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Date</th>
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Entry</th>
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Type</th>
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Source</th>
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Day</th>
+                  <th style="text-align:right;padding:5px 8px;font-weight:600">Entry</th>
+                  <th style="text-align:right;padding:5px 8px;font-weight:600">Exit</th>
+                  <th style="text-align:right;padding:5px 8px;font-weight:600">Net P&L</th>
+                  <th style="text-align:right;padding:5px 8px;font-weight:600">Hold</th>
+                  <th style="text-align:left;padding:5px 8px;font-weight:600">Exit Reason</th>
+                </tr>
+              </thead>
+              <tbody id="bt-trades-table">
+                <tr><td colspan="10" style="text-align:center;color:var(--text3);padding:20px;font-size:11px">No trades yet — run a backtest to see results</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right sidebar: cache + log -->
+        <div style="display:flex;flex-direction:column;gap:12px">
+
+          <!-- Cached dates -->
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:9px;color:var(--text3);font-weight:600;letter-spacing:1px;text-transform:uppercase">CACHED DATA</span>
+              <button data-action="btClearAllCache" style="font-size:10px;padding:2px 8px;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text3);cursor:pointer">Clear all</button>
+            </div>
+            <div id="bt-cached-dates" style="max-height:140px;overflow-y:auto">
+              <div style="color:var(--text3);font-size:11px">No cached data yet</div>
+            </div>
+          </div>
+
+          <!-- Activity log -->
+          <div>
+            <div style="font-size:9px;color:var(--text3);font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">LOG</div>
+            <div id="bt-log" style="max-height:200px;overflow-y:auto;font-size:10px;font-family:var(--fm);background:rgba(0,0,0,.2);border-radius:4px;padding:8px;line-height:1.6">
+              <div style="color:var(--text3)">Waiting...</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="/js/config.js"></script>
+  <!-- Extracted modules (load before engine.js in dependency order) -->
+  <script src="/js/utils.js?v=v75_7"></script>
+  <script src="/js/vwap.js?v=v75_7"></script>
+  <script src="/js/feed-client.js?v=v75_7"></script>
+  <script src="/js/option-chain.js?v=v75_7"></script>
+  <script src="/js/data-seed.js?v=v75_7"></script>
+  <script src="/js/price-feed.js?v=v75_7"></script>
+  <!-- Core engine (auth, index-mgmt, indicators, position mgmt) -->
+  <script src="/js/engine.js?v=v75_7"></script>
+  <!-- Strategy & warmup modules -->
+  <script src="/js/four-phase-warmup.js"></script>
+  <script src="/js/persistent-logging.js"></script>
+  <script src="/js/adaptive-rsi.js"></script>
+  <script src="/js/runtime-ops.js"></script>
+  <script src="/js/family-coherence-engine.js?v=v75_7_family_coherence"></script>
+  <script src="/js/entry-viability-engine.js?v=v75_7_entry_viability"></script>
+  <script src="/js/exit-engine.js?v=v75_7_exit_sm"></script>
+  <script src="/js/profit-conversion-engine.js?v=v75_7_profit_conversion"></script>
+  <script src="/js/ui.js?v=v75_7"></script>
+  <script src="/js/backtest.js"></script>
+  <script src="/js/handler-wiring.js"></script>
+</body>
+</html>

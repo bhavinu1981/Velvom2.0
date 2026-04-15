@@ -1,0 +1,29 @@
+{
+  "name": "groww-algo-trader",
+  "version": "6.9.3",
+  "description": "Groww F&O Algo Trader \u2014 RSI + EMA + VWAP + BB strategy engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "audit": "npm audit --audit-level=moderate",
+    "preinstall": "npm audit --audit-level=high || true"
+  },
+  "dependencies": {
+    "dotenv": "^16.0.0",
+    "nats.ws": "^1.30.3",
+    "ws": "^8.20.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "groww",
+    "algo",
+    "trading",
+    "fno",
+    "options"
+  ],
+  "license": "UNLICENSED",
+  "private": true
+}
